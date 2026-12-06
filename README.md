@@ -1,12 +1,5 @@
 # RepairIT
 
-## Membres du groupe
-
-| Nom | Prénom |
-|-----|--------|
-| Lai | Ivan |
-| HABYALIMANA | Clayton |
-
 
 Application de gestion d'un prestataire de **ventes et réparations d'ordinateurs**, développée en
 **microservices ASP.NET Core** avec un front **Blazor WebAssembly**.
@@ -14,6 +7,13 @@ Projet du module *Environnement .NET et C# (ALTN71)*, EFREI 2026-2027.
 
 > **Version actuelle : V1, catalogue informatique.**
 > Squelette de la solution, CRUD des ordinateurs, gestion des utilisateurs, EF Core + SQLite, tests unitaires.
+
+## Membres du groupe
+
+| Nom | Prénom |
+|-----|--------|
+| LAI | Ivan |
+| HABYALIMANA | Clayton |
 
 ---
 
@@ -32,12 +32,12 @@ Projet du module *Environnement .NET et C# (ALTN71)*, EFREI 2026-2027.
 
 ## Démarrage rapide
 
-**Prérequis :** SDK .NET 10 (`dotnet --list-sdks`).
+**Prérequis :** SDK .NET 10 (`dotnet --list-sdks`) et **Docker Desktop démarré** (pour PostgreSQL).
 
 | Script        | Rôle                                                                                   |
 |---------------|----------------------------------------------------------------------------------------|
-| `lancer.bat`  | Compile la solution, démarre les 5 APIs et le front (une fenêtre par projet), ouvre le navigateur |
-| `arreter.bat` | Arrête tous les projets                                                                 |
+| `lancer.bat`  | Compile la solution, démarre PostgreSQL (Docker), les 6 APIs et le front (une fenêtre par projet), ouvre le navigateur |
+| `arreter.bat` | Arrête tous les projets et le conteneur PostgreSQL (les données sont conservées)         |
 | `tests.bat`   | Lance tous les tests avec couverture et génère un rapport HTML                         |
 
 Une fois lancé :
@@ -51,9 +51,25 @@ Une fois lancé :
 | Swagger Catalogue          | http://localhost:5101/swagger               |
 | Swagger Utilisateurs       | http://localhost:5102/swagger               |
 | Swagger Réparations / Ventes / Authentification | http://localhost:5103/swagger · :5104/swagger · :5105/swagger |
+| Swagger Clients            | http://localhost:5106/swagger               |
+| PostgreSQL                 | `localhost:5432` (utilisateur `repairit`, mot de passe `repairit`) |
 
-Les bases SQLite (`catalogue.db`, `utilisateurs.db`) sont **créées et remplies automatiquement** au premier
-démarrage. Pour repartir de zéro, il suffit de supprimer ces fichiers.
+### Base de données PostgreSQL
+
+PostgreSQL tourne dans un conteneur Docker décrit par `docker-compose.yml` (image `postgres:17-alpine`,
+port **5432**, données conservées dans le volume `repairit-donnees`). `lancer.bat` le démarre
+automatiquement ; on peut aussi le gérer à la main :
+
+```bash
+docker compose up -d      # démarrer PostgreSQL
+docker compose down       # l'arrêter (données conservées)
+docker compose down -v    # l'arrêter et effacer toutes les données (repartir de zéro)
+```
+
+Un seul serveur PostgreSQL, mais **une base par microservice** : `repairit_catalogue`,
+`repairit_utilisateurs`, `repairit_clients`, `repairit_reparations`. Chaque base est **créée et remplie
+automatiquement** au premier démarrage de son service. Les chaînes de connexion sont dans le
+`appsettings.json` de chaque service (`ConnectionStrings`).
 
 ---
 
@@ -62,18 +78,22 @@ démarrage. Pour repartir de zéro, il suffit de supprimer ces fichiers.
 ```
 RepairIT/
 ├── RepairIT.sln
+├── docker-compose.yml                     PostgreSQL :5432
 ├── lancer.bat · arreter.bat · tests.bat
 ├── src/
 │   ├── RepairIT.Client                   Front Blazor WebAssembly           :5000
 │   ├── RepairIT.CatalogService           API catalogue d'ordinateurs        :5101  ✅ V1
 │   ├── RepairIT.UserService              API gestion des utilisateurs       :5102  ✅ V1
-│   ├── RepairIT.RepairService            API réparations                    :5103  (squelette, V2)
+│   ├── RepairIT.RepairService            API réparations                    :5103  V2
 │   ├── RepairIT.SalesService             API ventes                         :5104  (squelette, V3)
 │   ├── RepairIT.AuthentificationService  API authentification / Keycloak    :5105  (squelette, V5)
+│   ├── RepairIT.CustomerService          API gestion des clients            :5106  V2
 │   └── RepairIT.Shared                   Modèles (entités), DTO, énumérations, export CSV, options communes
 └── tests/
     ├── RepairIT.CatalogService.Tests
     ├── RepairIT.UserService.Tests
+    ├── RepairIT.CustomerService.Tests
+    ├── RepairIT.RepairService.Tests
     └── RepairIT.Shared.Tests
 ```
 
@@ -85,15 +105,22 @@ flowchart LR
     Repair["RepairService :5103"]
     Sales["SalesService :5104"]
     Auth["AuthentificationService :5105"]
-    DB1[("catalogue.db")]
-    DB2[("utilisateurs.db")]
+    Customers["CustomerService :5106"]
+    subgraph PG["PostgreSQL :5432 (Docker)"]
+        DB1[("repairit_catalogue")]
+        DB2[("repairit_utilisateurs")]
+        DB3[("repairit_clients")]
+        DB4[("repairit_reparations")]
+    end
     Shared["RepairIT.Shared"]
 
     Client -- HTTP/JSON --> Catalog
     Client -- HTTP/JSON --> Users
     Catalog --> DB1
     Users --> DB2
-    Shared -. référencé par .-> Client & Catalog & Users & Repair & Sales & Auth
+    Customers --> DB3
+    Repair --> DB4
+    Shared -. référencé par .-> Client & Catalog & Users & Repair & Sales & Auth & Customers
 ```
 
 ### Découpage d'un microservice
@@ -159,8 +186,8 @@ erDiagram
 
 | Base             | Contenu initial                                                         |
 |------------------|-------------------------------------------------------------------------|
-| `catalogue.db`   | 6 ordinateurs (Dell, Apple, Lenovo, HP, Asus, Acer), dont 3 en stock faible |
-| `utilisateurs.db`| 1 administrateur + 4 gestionnaires (correspond aux comptes Keycloak prévus en V5) |
+| `repairit_catalogue`    | 6 ordinateurs (Dell, Apple, Lenovo, HP, Asus, Acer), dont 3 en stock faible |
+| `repairit_utilisateurs` | 1 administrateur + 4 gestionnaires (correspond aux comptes Keycloak prévus en V5) |
 
 L'initialisation se règle dans `appsettings.json` :
 
@@ -272,14 +299,15 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 | Choix | Justification |
 |-------|---------------|
 | **.NET 10** | Dernière version LTS |
-| **Une base par microservice** | Les services restent indépendants ; prépare le passage à PostgreSQL (V2) et à Docker (V5) |
+| **PostgreSQL dans Docker** | Imposé par la V2 ; le conteneur évite toute installation locale et prépare la dockerisation complète (V5) |
+| **Une base par microservice** | Les services restent indépendants (un seul serveur PostgreSQL, une base par service) |
 | **Pattern Repository + Service** | Sépare l'accès aux données des règles métier, et permet de tester chaque couche avec Moq |
 | **Modèles et DTO dans `RepairIT.Shared`** | Les entités et les contrats d'échange sont centralisés dans une seule bibliothèque ; les APIs n'exposent que les DTO |
 | **Configuration EF Core en Fluent API** | Les entités de `RepairIT.Shared` restent indépendantes d'EF Core |
 | **Swagger (Swashbuckle)** | Interface de test et de documentation de chaque API, sans outil externe |
 | **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `BaseDeDonneesOptions` (initialisation) |
 | **`ILogger<T>` partout** | Journalisation structurée des créations, modifications, suppressions et erreurs métier |
-| **`EnsureCreated` + DbInitializer** | Suffisant pour la V1 avec SQLite. Les migrations EF Core seront introduites avec PostgreSQL en V2 |
+| **`EnsureCreated` + DbInitializer** | Chaque service crée sa base PostgreSQL et ses tables au démarrage, puis insère les données de démo. Simple et sans étape manuelle ; les migrations EF Core deviendront utiles quand le schéma devra évoluer sur des données réelles |
 | **Enums sérialisées en texte** | JSON lisible (`"etat": "Neuf"`) grâce à `JsonStringEnumConverter` sur les enums partagées |
 | **CORS configurable** | Seule l'origine du front (`http://localhost:5000`) est autorisée, via `appsettings.json` |
 | **Export CSV `;` + BOM UTF-8** | S'ouvre directement dans Excel en français, accents compris |
