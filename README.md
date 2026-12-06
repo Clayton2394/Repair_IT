@@ -5,8 +5,9 @@ Application de gestion d'un prestataire de **ventes et réparations d'ordinateur
 **microservices ASP.NET Core** avec un front **Blazor WebAssembly**.
 Projet du module *Environnement .NET et C# (ALTN71)*, EFREI 2026-2027.
 
-> **Version actuelle : V1, catalogue informatique.**
-> Squelette de la solution, CRUD des ordinateurs, gestion des utilisateurs, EF Core + SQLite, tests unitaires.
+> **Version actuelle : V2, clients et réparations.**
+> Gestion des clients et des réparations, migration de toutes les bases vers PostgreSQL (Docker, port 5432),
+> Swagger sur chaque API, tests unitaires mis à jour (151 tests, 98 % de couverture).
 
 ## Membres du groupe
 
@@ -84,10 +85,10 @@ RepairIT/
 │   ├── RepairIT.Client                   Front Blazor WebAssembly           :5000
 │   ├── RepairIT.CatalogService           API catalogue d'ordinateurs        :5101  ✅ V1
 │   ├── RepairIT.UserService              API gestion des utilisateurs       :5102  ✅ V1
-│   ├── RepairIT.RepairService            API réparations                    :5103  V2
+│   ├── RepairIT.RepairService            API réparations                    :5103  ✅ V2
 │   ├── RepairIT.SalesService             API ventes                         :5104  (squelette, V3)
 │   ├── RepairIT.AuthentificationService  API authentification / Keycloak    :5105  (squelette, V5)
-│   ├── RepairIT.CustomerService          API gestion des clients            :5106  V2
+│   ├── RepairIT.CustomerService          API gestion des clients            :5106  ✅ V2
 │   └── RepairIT.Shared                   Modèles (entités), DTO, énumérations, export CSV, options communes
 └── tests/
     ├── RepairIT.CatalogService.Tests
@@ -373,10 +374,11 @@ dotnet test --collect:"XPlat Code Coverage"
 |---------------------------------|-------------------------------------------------------------------------------------|
 | `RepairIT.CatalogService.Tests` | Service (repository mocké avec Moq), repository (EF InMemory), contrôleur (service mocké), initialisation de la base |
 | `RepairIT.UserService.Tests`    | Mêmes couches, y compris le refus d'un email en double (409)                         |
+| `RepairIT.CustomerService.Tests` | Service (nettoyage de la saisie, email unique à l'ajout et à la modification), repository, contrôleur (404, 409), initialisation de la base |
 | `RepairIT.RepairService.Tests`  | Règles métier du cycle de vie (`ReglesReparation`), service, repository, contrôleur (409 sur règle enfreinte), initialisation de la base |
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
-**Résultat V1 : 67 tests, 100 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
+**Résultat V2 : 151 tests, 98 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
 Le code généré automatiquement (`obj/**`) et les `Program.cs` de démarrage sont
 exclus de la mesure (`tests/coverage.runsettings`). Comme le demande le sujet, le front n'est pas testé.
 
@@ -409,7 +411,7 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 | Version | Contenu | Échéance | Statut |
 |---------|---------|----------|--------|
 | **V1** | Catalogue, utilisateurs, EF Core SQLite, tests | 20/11/2026 | ✅ |
-| V2 | Clients, réparations, PostgreSQL (port 5432) | 06/12/2026 | ⏳ |
+| **V2** | Clients, réparations, PostgreSQL (port 5432) | 06/12/2026 | ✅ |
 | V3 | Ventes, chiffre d'affaires, top produits (LINQ, async) | 20/12/2026 | ⏳ |
 | V4 | Gateway, intégration complète du front, tableau de bord | 10/01/2027 | ⏳ |
 | V5 | Keycloak (OAuth2/OIDC, JWT, rôles), Docker Compose | 24/01/2027 | ⏳ |
