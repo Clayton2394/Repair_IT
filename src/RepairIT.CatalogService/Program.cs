@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using RepairIT.CatalogService.Configuration;
 using RepairIT.Shared.Configuration;
 using RepairIT.CatalogService.Data;
@@ -13,9 +14,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<CatalogueOptions>(builder.Configuration.GetSection(CatalogueOptions.Section));
 builder.Services.Configure<BaseDeDonneesOptions>(builder.Configuration.GetSection(BaseDeDonneesOptions.Section));
 
-// Persistance : SQLite en V1 (sera remplacé par PostgreSQL en V2)
+// Persistance : PostgreSQL (une base dédiée à ce service, voir docker-compose.yml)
 builder.Services.AddDbContext<CatalogueDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Catalogue")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Catalogue")));
 
 // Injection des dépendances
 builder.Services.AddSingleton(TimeProvider.System);
@@ -24,7 +25,13 @@ builder.Services.AddScoped<IOrdinateurService, OrdinateurService>();
 builder.Services.AddScoped<CatalogueDbInitializer>();
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "RepairIT - Catalogue",
+    Version = "v1",
+    Description = "Gestion du catalogue des ordinateurs : CRUD, recherche, état du stock et export CSV."
+}));
 builder.Services.AddCors(options => options.AddPolicy(PolitiqueCorsClient, policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:OriginesAutorisees").Get<string[]>() ?? [])
     .AllowAnyHeader()
@@ -39,7 +46,9 @@ using (var scope = app.Services.CreateScope())
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    // Interface Swagger : http://localhost:<port>/swagger
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.UseCors(PolitiqueCorsClient);

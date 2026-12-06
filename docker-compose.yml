@@ -1,0 +1,28 @@
+# Serveur PostgreSQL partagé par les microservices RepairIT (V2).
+# Chaque service utilise SA propre base (repairit_catalogue, repairit_utilisateurs,
+# repairit_clients, repairit_reparations), créée automatiquement au premier démarrage du service.
+#
+#   docker compose up -d     → démarre PostgreSQL (port 5432)
+#   docker compose down      → l'arrête (les données sont conservées dans le volume)
+#   docker compose down -v   → l'arrête et supprime toutes les données
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: repairit-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: repairit
+      POSTGRES_PASSWORD: repairit
+    ports:
+      - "5432:5432"
+    volumes:
+      - repairit-donnees:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repairit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  repairit-donnees:

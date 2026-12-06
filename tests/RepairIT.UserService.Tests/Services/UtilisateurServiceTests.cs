@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using RepairIT.Shared.Enums;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 using RepairIT.UserService.Repositories;
 using RepairIT.UserService.Services;
 using static RepairIT.UserService.Tests.UtilisateurFabrique;
@@ -59,7 +59,7 @@ public class UtilisateurServiceTests
         Assert.Equal("Hugo", enregistre.Prenom);
         Assert.True(enregistre.EstActif);
         Assert.Equal(DateFixe, enregistre.DateCreation);
-        Assert.Equal(UserService.Models.Utilisateur.KeycloakNonSynchronise, dto.UserKeycloak);
+        Assert.Equal(Shared.Models.Utilisateur.KeycloakNonSynchronise, dto.UserKeycloak);
         Assert.Equal(RoleUtilisateur.Administrateur, dto.Role);
     }
 

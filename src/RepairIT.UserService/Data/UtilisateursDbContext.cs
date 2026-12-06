@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.UserService.Data;
 

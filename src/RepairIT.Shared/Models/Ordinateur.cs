@@ -1,6 +1,6 @@
 using RepairIT.Shared.Enums;
 
-namespace RepairIT.CatalogService.Models;
+namespace RepairIT.Shared.Models;
 
 /// <summary>Entité persistée représentant un ordinateur du catalogue.</summary>
 public class Ordinateur

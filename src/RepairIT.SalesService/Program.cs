@@ -1,13 +1,23 @@
+using Microsoft.OpenApi;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "RepairIT - Ventes",
+    Version = "v1",
+    Description = "Gestion des ventes (V3)."
+}));
 
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    // Interface Swagger : http://localhost:<port>/swagger
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.MapControllers();

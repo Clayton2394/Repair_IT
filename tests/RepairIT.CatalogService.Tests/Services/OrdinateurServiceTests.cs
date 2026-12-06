@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using RepairIT.CatalogService.Configuration;
-using RepairIT.CatalogService.Models;
+using RepairIT.Shared.Models;
 using RepairIT.CatalogService.Repositories;
 using RepairIT.CatalogService.Services;
 using RepairIT.Shared.Enums;

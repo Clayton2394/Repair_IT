@@ -1,5 +1,5 @@
 using RepairIT.Shared.Dtos.Utilisateurs;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.UserService.Services;
 

@@ -1,7 +1,7 @@
 using RepairIT.Shared.Dtos.Utilisateurs;
 using RepairIT.Shared.Enums;
 using RepairIT.Shared.Export;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 using RepairIT.UserService.Repositories;
 
 namespace RepairIT.UserService.Services;
