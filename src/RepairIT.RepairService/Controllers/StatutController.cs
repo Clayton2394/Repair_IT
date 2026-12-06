@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace RepairIT.RepairService.Controllers;
 
-/// <summary>Point de contrôle du service (squelette V1, fonctionnalités prévues dans une version ultérieure).</summary>
+/// <summary>Point de contrôle permettant de vérifier que le service est démarré.</summary>
 [ApiController]
 [Route("api/statut")]
 public class StatutController(IConfiguration configuration) : ControllerBase

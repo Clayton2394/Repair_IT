@@ -182,6 +182,58 @@ erDiagram
 - Les énumérations (`Etat`, `Role`) sont stockées **en texte** pour rester lisibles en base.
 - L'email est normalisé (minuscules, sans espaces) et protégé par un **index unique**.
 
+### Réparations (`repairit_reparations`)
+
+Entité `RepairIT.Shared/Models/Reparation.cs`, énumérations `StatutReparation` et `TypeReparation` dans `RepairIT.Shared/Enums`.
+
+```mermaid
+erDiagram
+    REPARATIONS {
+        int Id PK
+        datetime DateDepot "fixée à l'enregistrement"
+        datetime DateCloture "null tant que non clôturée"
+        string Statut "EnAttente | Diagnostic | EnCours | Termine | Livre | Annule"
+        string TypeReparation "9 types, voir ci-dessous"
+        decimal Montant "estimé au dépôt, définitif à la clôture"
+        string Description "max 500, optionnel"
+        bool EstArchivee
+        int ClientId "id du CustomerService"
+        int OrdinateurId "id du CatalogService"
+        int UtilisateurId "id du UserService"
+    }
+```
+
+- **Types de réparation** : `Diagnostic`, `ReinstallationWindows`, `NettoyageComplet`, `ChangementEcran`,
+  `ChangementSsd`, `ChangementRam`, `ChangementBatterie`, `SuppressionVirus`, `RecuperationDonnees`.
+- `ClientId`, `OrdinateurId` et `UtilisateurId` sont de **simples identifiants, sans clé étrangère** :
+  le client, l'ordinateur et l'utilisateur vivent dans les bases d'autres microservices.
+- **Données de démo** : 6 réparations, une par statut, rattachées aux clients 1 à 3 et aux ordinateurs de démo.
+
+#### Cycle de vie et règles métier
+
+```mermaid
+stateDiagram-v2
+    [*] --> EnAttente : enregistrement
+    EnAttente --> Diagnostic
+    Diagnostic --> EnCours
+    EnAttente --> Annule
+    Diagnostic --> Annule
+    EnCours --> Annule
+    EnCours --> Termine : clôture (date + montant final)
+    Termine --> Livre
+    Termine --> Archivee : archivage
+    Livre --> Archivee : archivage
+    Annule --> Archivee : archivage
+```
+
+Les règles sont centralisées dans `ReglesReparation` (RepairService) et renvoient **409 Conflict** avec le motif :
+
+| Action | Refusée si… |
+|--------|-------------|
+| Changer le statut | réparation archivée ou annulée ; nouveau statut `Termine` (passer par la clôture) ; `Livre` alors qu'elle n'est pas terminée ; retour en arrière ou annulation après clôture |
+| Clôturer | réparation annulée, déjà clôturée ou archivée |
+| Archiver | réparation ni clôturée ni annulée, ou déjà archivée |
+
 ### Données de démonstration
 
 | Base             | Contenu initial                                                         |
@@ -237,9 +289,21 @@ La description OpenAPI brute est disponible sur `/swagger/v1/swagger.json`.
 | `PUT`  | `/api/utilisateurs/{id}/desactiver`| Désactivation du compte             | 200, 404      |
 | `GET`  | `/api/utilisateurs/export`         | Export CSV des utilisateurs         | 200 (text/csv) |
 
+### RepairService : `/api/reparations`
+
+| Verbe  | Route                                         | Description                                              | Réponses           |
+|--------|-----------------------------------------------|----------------------------------------------------------|--------------------|
+| `GET`  | `/api/reparations?statut=EnCours&archivees=false` | Liste (filtre par statut ; archivées exclues par défaut) | 200            |
+| `GET`  | `/api/reparations/{id}`                       | Détail                                                   | 200, 404           |
+| `POST` | `/api/reparations`                            | Enregistrement (statut `EnAttente`, date de dépôt = maintenant) | 201, 400    |
+| `PUT`  | `/api/reparations/{id}/statut`                | Changement de statut `{ "statut": "Diagnostic" }`        | 200, 404, 409      |
+| `PUT`  | `/api/reparations/{id}/cloturer`              | Clôture `{ "montantFinal": 129.90 }` : statut `Termine` + date de clôture | 200, 400, 404, 409 |
+| `PUT`  | `/api/reparations/{id}/archiver`              | Archivage                                                | 200, 404, 409      |
+| `GET`  | `/api/reparations/export`                     | Export CSV de toutes les réparations (archivées comprises) | 200 (text/csv)   |
+
 ### Services squelettes
 
-`RepairService`, `SalesService` et `AuthentificationService` exposent pour l'instant `GET /api/statut`,
+`SalesService` et `AuthentificationService` exposent pour l'instant `GET /api/statut`,
 ce qui permet de vérifier qu'ils démarrent correctement.
 
 La validation des saisies repose sur les **DataAnnotations** des DTO partagés : la même règle
@@ -284,6 +348,7 @@ dotnet test --collect:"XPlat Code Coverage"
 |---------------------------------|-------------------------------------------------------------------------------------|
 | `RepairIT.CatalogService.Tests` | Service (repository mocké avec Moq), repository (EF InMemory), contrôleur (service mocké), initialisation de la base |
 | `RepairIT.UserService.Tests`    | Mêmes couches, y compris le refus d'un email en double (409)                         |
+| `RepairIT.RepairService.Tests`  | Règles métier du cycle de vie (`ReglesReparation`), service, repository, contrôleur (409 sur règle enfreinte), initialisation de la base |
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
 **Résultat V1 : 67 tests, 100 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
