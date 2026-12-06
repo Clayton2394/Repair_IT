@@ -1,5 +1,13 @@
 # RepairIT
 
+## Membres du groupe
+
+| Nom | Prénom |
+|-----|--------|
+| Lai | Ivan |
+| HABYALIMANA | Clayton |
+
+
 Application de gestion d'un prestataire de **ventes et réparations d'ordinateurs**, développée en
 **microservices ASP.NET Core** avec un front **Blazor WebAssembly**.
 Projet du module *Environnement .NET et C# (ALTN71)*, EFREI 2026-2027.
@@ -40,7 +48,9 @@ Une fois lancé :
 | Front (administration)     | http://localhost:5000/admin                 |
 | API Catalogue              | http://localhost:5101/api/ordinateurs       |
 | API Utilisateurs           | http://localhost:5102/api/utilisateurs      |
-| Documentation OpenAPI      | http://localhost:5101/openapi/v1.json (idem sur chaque API) |
+| Swagger Catalogue          | http://localhost:5101/swagger               |
+| Swagger Utilisateurs       | http://localhost:5102/swagger               |
+| Swagger Réparations / Ventes / Authentification | http://localhost:5103/swagger · :5104/swagger · :5105/swagger |
 
 Les bases SQLite (`catalogue.db`, `utilisateurs.db`) sont **créées et remplies automatiquement** au premier
 démarrage. Pour repartir de zéro, il suffit de supprimer ces fichiers.
@@ -60,7 +70,7 @@ RepairIT/
 │   ├── RepairIT.RepairService            API réparations                    :5103  (squelette, V2)
 │   ├── RepairIT.SalesService             API ventes                         :5104  (squelette, V3)
 │   ├── RepairIT.AuthentificationService  API authentification / Keycloak    :5105  (squelette, V5)
-│   └── RepairIT.Shared                   DTO, énumérations, export CSV, options communes
+│   └── RepairIT.Shared                   Modèles (entités), DTO, énumérations, export CSV, options communes
 └── tests/
     ├── RepairIT.CatalogService.Tests
     ├── RepairIT.UserService.Tests
@@ -95,9 +105,13 @@ Controllers/     → expose l'API REST, traduit les résultats en codes HTTP (20
 Services/        → règles métier, logging, conversion entité ↔ DTO (Mapper)
 Repositories/    → accès aux données via EF Core, derrière une interface
 Data/            → DbContext (configuration du modèle) + DbInitializer (création et données de démo)
-Models/          → entités persistées
 Configuration/   → classes d'options liées à appsettings.json
 ```
+
+Les **entités** (`Ordinateur`, `Utilisateur`) ne sont pas dans les microservices mais dans
+`RepairIT.Shared/Models`, à côté des DTO et des énumérations. Elles restent de simples classes C# :
+toute la configuration EF Core (tables, longueurs, index, conversions) est faite en *Fluent API* dans
+le `DbContext` de chaque service, si bien que `RepairIT.Shared` ne dépend pas d'EF Core.
 
 Le contrôleur ne connaît que l'interface du service, et le service que l'interface du repository.
 Toutes les dépendances sont injectées : chaque couche peut donc être testée isolément avec Moq.
@@ -106,7 +120,7 @@ Toutes les dépendances sont injectées : chaque couche peut donc être testée 
 
 ## Modèles de données
 
-Chaque microservice possède **sa propre base** (principe *database per service*).
+Chaque microservice possède sa propre base. Les entités correspondantes sont définies dans `RepairIT.Shared/Models` (`Ordinateur.cs`, `Utilisateur.cs`).
 
 ```mermaid
 erDiagram
@@ -160,6 +174,17 @@ L'initialisation se règle dans `appsettings.json` :
 ---
 
 ## API REST
+
+### Tester les API avec Swagger
+
+Chaque API intègre **Swagger** (package `Swashbuckle.AspNetCore`), activé en environnement de développement.
+Après `lancer.bat`, ouvrir par exemple http://localhost:5102/swagger :
+
+1. déplier une route (ex. `POST /api/utilisateurs`) ;
+2. cliquer sur **Try it out**, compléter le corps JSON proposé ;
+3. cliquer sur **Execute** : la requête, le code HTTP et la réponse s'affichent.
+
+La description OpenAPI brute est disponible sur `/swagger/v1/swagger.json`.
 
 ### CatalogService : `/api/ordinateurs`
 
@@ -235,7 +260,7 @@ dotnet test --collect:"XPlat Code Coverage"
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
 **Résultat V1 : 67 tests, 100 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
-Le code généré automatiquement (`obj/**`, source generators OpenAPI) et les `Program.cs` de démarrage sont
+Le code généré automatiquement (`obj/**`) et les `Program.cs` de démarrage sont
 exclus de la mesure (`tests/coverage.runsettings`). Comme le demande le sujet, le front n'est pas testé.
 
 L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterministes dans les tests.
@@ -249,7 +274,9 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 | **.NET 10** | Dernière version LTS |
 | **Une base par microservice** | Les services restent indépendants ; prépare le passage à PostgreSQL (V2) et à Docker (V5) |
 | **Pattern Repository + Service** | Sépare l'accès aux données des règles métier, et permet de tester chaque couche avec Moq |
-| **DTO dans `RepairIT.Shared`** | Un seul contrat partagé entre APIs et front, sans exposer les entités EF |
+| **Modèles et DTO dans `RepairIT.Shared`** | Les entités et les contrats d'échange sont centralisés dans une seule bibliothèque ; les APIs n'exposent que les DTO |
+| **Configuration EF Core en Fluent API** | Les entités de `RepairIT.Shared` restent indépendantes d'EF Core |
+| **Swagger (Swashbuckle)** | Interface de test et de documentation de chaque API, sans outil externe |
 | **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `BaseDeDonneesOptions` (initialisation) |
 | **`ILogger<T>` partout** | Journalisation structurée des créations, modifications, suppressions et erreurs métier |
 | **`EnsureCreated` + DbInitializer** | Suffisant pour la V1 avec SQLite. Les migrations EF Core seront introduites avec PostgreSQL en V2 |
