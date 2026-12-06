@@ -147,7 +147,7 @@ Toutes les dépendances sont injectées : chaque couche peut donc être testée 
 
 ## Modèles de données
 
-Chaque microservice possède sa propre base. Les entités correspondantes sont définies dans `RepairIT.Shared/Models` (`Ordinateur.cs`, `Utilisateur.cs`).
+Chaque microservice possède sa propre base. Les entités correspondantes sont définies dans `RepairIT.Shared/Models` (`Ordinateur.cs`, `Utilisateur.cs`, `Client.cs`).
 
 ```mermaid
 erDiagram
@@ -175,12 +175,22 @@ erDiagram
         bool EstActif
         datetime DateCreation
     }
+
+    CLIENTS {
+        int Id PK
+        string Nom "max 50, requis"
+        string Prenom "max 50, requis"
+        string Telephone "max 20, requis"
+        string AdressePostale "max 200, requis"
+        string Email "max 100, unique"
+        datetime DateCreation
+    }
 ```
 
 - **Aucun mot de passe** n'est stocké : l'authentification sera entièrement déléguée à Keycloak (V5).
   En V1, le champ `UserKeycloak` reçoit la valeur par défaut `NON_SYNCHRONISE`, comme demandé.
 - Les énumérations (`Etat`, `Role`) sont stockées **en texte** pour rester lisibles en base.
-- L'email est normalisé (minuscules, sans espaces) et protégé par un **index unique**.
+- L'email (utilisateurs et clients) est normalisé (minuscules, sans espaces) et protégé par un **index unique**.
 
 ### Données de démonstration
 
@@ -188,6 +198,7 @@ erDiagram
 |------------------|-------------------------------------------------------------------------|
 | `repairit_catalogue`    | 6 ordinateurs (Dell, Apple, Lenovo, HP, Asus, Acer), dont 3 en stock faible |
 | `repairit_utilisateurs` | 1 administrateur + 4 gestionnaires (correspond aux comptes Keycloak prévus en V5) |
+| `repairit_clients`      | 5 clients (Paris, Lyon, Nice, Toulouse, Lille) |
 
 L'initialisation se règle dans `appsettings.json` :
 
@@ -236,6 +247,20 @@ La description OpenAPI brute est disponible sur `/swagger/v1/swagger.json`.
 | `PUT`  | `/api/utilisateurs/{id}/activer`   | Activation du compte                | 200, 404      |
 | `PUT`  | `/api/utilisateurs/{id}/desactiver`| Désactivation du compte             | 200, 404      |
 | `GET`  | `/api/utilisateurs/export`         | Export CSV des utilisateurs         | 200 (text/csv) |
+
+### CustomerService : `/api/clients`
+
+| Verbe  | Route                  | Description              | Réponses                                |
+|--------|------------------------|--------------------------|-----------------------------------------|
+| `GET`  | `/api/clients`         | Liste (triée par nom)    | 200                                     |
+| `GET`  | `/api/clients/{id}`    | Détail                   | 200, 404                                |
+| `POST` | `/api/clients`         | Ajout                    | 201, 400, 409 (email déjà utilisé)      |
+| `PUT`  | `/api/clients/{id}`    | Modification             | 200, 400, 404, 409 (email d'un autre client) |
+| `GET`  | `/api/clients/export`  | Export CSV des clients   | 200 (text/csv)                          |
+
+Règles métier : la saisie est nettoyée (espaces superflus retirés, email en minuscules), le téléphone
+doit contenir 10 à 20 caractères (chiffres, espaces, points, tirets, `+` initial) et deux clients ne
+peuvent pas partager le même email. La modification conserve l'identifiant et la date de création.
 
 ### Services squelettes
 
