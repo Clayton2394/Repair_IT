@@ -39,6 +39,7 @@ echo Front       : http://localhost:5000
 echo Admin       : http://localhost:5000/admin
 echo Catalogue   : http://localhost:5101/api/ordinateurs
 echo Utilisateurs: http://localhost:5102/api/utilisateurs
+echo Clients     : http://localhost:5106/api/clients
 echo Swagger     : http://localhost:5101/swagger  (idem sur 5102 a 5106)
 echo PostgreSQL  : localhost:5432  (utilisateur repairit / mot de passe repairit)
 echo.
