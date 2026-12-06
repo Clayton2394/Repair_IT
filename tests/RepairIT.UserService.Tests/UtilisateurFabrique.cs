@@ -3,7 +3,7 @@ using Moq;
 using RepairIT.Shared.Dtos.Utilisateurs;
 using RepairIT.Shared.Enums;
 using RepairIT.UserService.Data;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.UserService.Tests;
 

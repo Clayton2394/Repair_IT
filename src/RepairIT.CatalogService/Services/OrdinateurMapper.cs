@@ -1,4 +1,4 @@
-using RepairIT.CatalogService.Models;
+using RepairIT.Shared.Models;
 using RepairIT.Shared.Dtos.Ordinateurs;
 
 namespace RepairIT.CatalogService.Services;

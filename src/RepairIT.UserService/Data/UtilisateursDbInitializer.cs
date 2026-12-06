@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RepairIT.Shared.Configuration;
 using RepairIT.Shared.Enums;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.UserService.Data;
 

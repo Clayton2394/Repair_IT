@@ -30,6 +30,7 @@ echo Front       : http://localhost:5000
 echo Admin       : http://localhost:5000/admin
 echo Catalogue   : http://localhost:5101/api/ordinateurs
 echo Utilisateurs: http://localhost:5102/api/utilisateurs
+echo Swagger     : http://localhost:5101/swagger  (idem sur 5102 a 5105)
 echo.
 echo Fermez les fenetres ouvertes (ou lancez arreter.bat) pour tout arreter.
 

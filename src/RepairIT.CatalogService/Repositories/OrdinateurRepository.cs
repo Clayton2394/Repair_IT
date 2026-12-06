@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RepairIT.CatalogService.Data;
-using RepairIT.CatalogService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.CatalogService.Repositories;
 
