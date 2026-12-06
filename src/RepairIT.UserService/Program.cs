@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using RepairIT.Shared.Configuration;
 using RepairIT.UserService.Data;
 using RepairIT.UserService.Repositories;
@@ -22,7 +23,13 @@ builder.Services.AddScoped<IUtilisateurService, UtilisateurService>();
 builder.Services.AddScoped<UtilisateursDbInitializer>();
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "RepairIT - Utilisateurs",
+    Version = "v1",
+    Description = "Gestion des utilisateurs : création, attribution de rôle, activation/désactivation et export CSV."
+}));
 builder.Services.AddCors(options => options.AddPolicy(PolitiqueCorsClient, policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:OriginesAutorisees").Get<string[]>() ?? [])
     .AllowAnyHeader()
@@ -37,7 +44,9 @@ using (var scope = app.Services.CreateScope())
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    // Interface Swagger : http://localhost:<port>/swagger
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.UseCors(PolitiqueCorsClient);
