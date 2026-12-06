@@ -12,9 +12,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Configuration typée (pattern Options)
 builder.Services.Configure<BaseDeDonneesOptions>(builder.Configuration.GetSection(BaseDeDonneesOptions.Section));
 
-// Persistance : SQLite en V1 (sera remplacé par PostgreSQL en V2)
+// Persistance : PostgreSQL (une base dédiée à ce service, voir docker-compose.yml)
 builder.Services.AddDbContext<UtilisateursDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Utilisateurs")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Utilisateurs")));
 
 // Injection des dépendances
 builder.Services.AddSingleton(TimeProvider.System);

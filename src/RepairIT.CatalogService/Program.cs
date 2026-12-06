@@ -14,9 +14,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<CatalogueOptions>(builder.Configuration.GetSection(CatalogueOptions.Section));
 builder.Services.Configure<BaseDeDonneesOptions>(builder.Configuration.GetSection(BaseDeDonneesOptions.Section));
 
-// Persistance : SQLite en V1 (sera remplacé par PostgreSQL en V2)
+// Persistance : PostgreSQL (une base dédiée à ce service, voir docker-compose.yml)
 builder.Services.AddDbContext<CatalogueDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Catalogue")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Catalogue")));
 
 // Injection des dépendances
 builder.Services.AddSingleton(TimeProvider.System);
