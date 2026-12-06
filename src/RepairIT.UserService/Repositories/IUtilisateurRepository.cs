@@ -1,4 +1,4 @@
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.UserService.Repositories;
 

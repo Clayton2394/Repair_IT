@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using RepairIT.CatalogService.Data;
-using RepairIT.CatalogService.Models;
+using RepairIT.Shared.Models;
 using RepairIT.Shared.Dtos.Ordinateurs;
 using RepairIT.Shared.Enums;
 

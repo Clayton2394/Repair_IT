@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RepairIT.UserService.Data;
-using RepairIT.UserService.Models;
+using RepairIT.Shared.Models;
 
 namespace RepairIT.UserService.Repositories;
 

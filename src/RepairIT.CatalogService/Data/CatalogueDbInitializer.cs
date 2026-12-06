@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RepairIT.Shared.Configuration;
-using RepairIT.CatalogService.Models;
+using RepairIT.Shared.Models;
 using RepairIT.Shared.Enums;
 
 namespace RepairIT.CatalogService.Data;

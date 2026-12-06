@@ -1,6 +1,6 @@
 using RepairIT.Shared.Enums;
 
-namespace RepairIT.UserService.Models;
+namespace RepairIT.Shared.Models;
 
 /// <summary>
 /// Utilisateur de l'application. Aucun mot de passe n'est stocké :
