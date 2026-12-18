@@ -68,7 +68,7 @@ docker compose down -v    # l'arrêter et effacer toutes les données (repartir 
 ```
 
 Un seul serveur PostgreSQL, mais **une base par microservice** : `repairit_catalogue`,
-`repairit_utilisateurs`, `repairit_clients`, `repairit_reparations`. Chaque base est **créée et remplie
+`repairit_utilisateurs`, `repairit_clients`, `repairit_reparations`, `repairit_ventes`. Chaque base est **créée et remplie
 automatiquement** au premier démarrage de son service. Les chaînes de connexion sont dans le
 `appsettings.json` de chaque service (`ConnectionStrings`).
 
@@ -86,7 +86,7 @@ RepairIT/
 │   ├── RepairIT.CatalogService           API catalogue d'ordinateurs        :5101  ✅ V1
 │   ├── RepairIT.UserService              API gestion des utilisateurs       :5102  ✅ V1
 │   ├── RepairIT.RepairService            API réparations                    :5103  ✅ V2
-│   ├── RepairIT.SalesService             API ventes                         :5104  (squelette, V3)
+│   ├── RepairIT.SalesService             API ventes                         :5104  (en cours, V3)
 │   ├── RepairIT.AuthentificationService  API authentification / Keycloak    :5105  (squelette, V5)
 │   ├── RepairIT.CustomerService          API gestion des clients            :5106  ✅ V2
 │   └── RepairIT.Shared                   Modèles (entités), DTO, énumérations, export CSV, options communes
@@ -95,6 +95,7 @@ RepairIT/
     ├── RepairIT.UserService.Tests
     ├── RepairIT.CustomerService.Tests
     ├── RepairIT.RepairService.Tests
+    ├── RepairIT.SalesService.Tests
     └── RepairIT.Shared.Tests
 ```
 
@@ -112,6 +113,7 @@ flowchart LR
         DB2[("repairit_utilisateurs")]
         DB3[("repairit_clients")]
         DB4[("repairit_reparations")]
+        DB5[("repairit_ventes")]
     end
     Shared["RepairIT.Shared"]
 
@@ -121,6 +123,7 @@ flowchart LR
     Users --> DB2
     Customers --> DB3
     Repair --> DB4
+    Sales --> DB5
     Shared -. référencé par .-> Client & Catalog & Users & Repair & Sales & Auth & Customers
 ```
 
@@ -245,6 +248,32 @@ Les règles sont centralisées dans `ReglesReparation` (RepairService) et renvoi
 | Clôturer | réparation annulée, déjà clôturée ou archivée |
 | Archiver | réparation ni clôturée ni annulée, ou déjà archivée |
 
+### Ventes (`repairit_ventes`)
+
+Entité `RepairIT.Shared/Models/Vente.cs`, utilisée à la fois par l'historique des ventes et par le tableau de bord.
+
+```mermaid
+erDiagram
+    VENTES {
+        int Id PK
+        datetime DateVente "indexée"
+        int ClientId "id du CustomerService"
+        int UtilisateurId "id du UserService (vendeur)"
+        int OrdinateurId "id du CatalogService"
+        string Marque "max 50, copiée au moment de la vente"
+        string Modele "max 100, copié au moment de la vente"
+        int Quantite
+        decimal PrixUnitaire "precision 10,2"
+        decimal Montant "Quantite x PrixUnitaire, precision 12,2"
+    }
+```
+
+- Comme pour les réparations, `ClientId`, `OrdinateurId` et `UtilisateurId` sont de **simples identifiants, sans clé étrangère**.
+- **La marque, le modèle et le prix sont recopiés dans la vente** : l'historique reste exact même si l'ordinateur
+  est modifié ou supprimé du catalogue, et le top des produits se calcule sans appeler le CatalogService.
+- Le repository commun (`IVenteRepository`) reste minimal (lister, trouver, ajouter) : les filtres de l'historique
+  et les regroupements du tableau de bord sont écrits en **LINQ** dans les services.
+
 ### Données de démonstration
 
 | Base             | Contenu initial                                                         |
@@ -252,6 +281,7 @@ Les règles sont centralisées dans `ReglesReparation` (RepairService) et renvoi
 | `repairit_catalogue`    | 6 ordinateurs (Dell, Apple, Lenovo, HP, Asus, Acer), dont 3 en stock faible |
 | `repairit_utilisateurs` | 1 administrateur + 4 gestionnaires (correspond aux comptes Keycloak prévus en V5) |
 | `repairit_clients`      | 5 clients (Paris, Lyon, Nice, Toulouse, Lille) |
+| `repairit_ventes`       | 24 ventes réparties sur les 6 derniers mois, rattachées aux clients, ordinateurs et gestionnaires de démo |
 
 L'initialisation se règle dans `appsettings.json` :
 
