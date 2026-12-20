@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using RepairIT.SalesService.Configuration;
 using RepairIT.SalesService.Data;
 using RepairIT.SalesService.Repositories;
 using RepairIT.SalesService.Services;
@@ -10,6 +11,7 @@ const string PolitiqueCorsClient = "ClientBlazor";
 var builder = WebApplication.CreateBuilder(args);
 
 // Configuration typée (pattern Options)
+builder.Services.Configure<VentesOptions>(builder.Configuration.GetSection(VentesOptions.Section));
 builder.Services.Configure<BaseDeDonneesOptions>(builder.Configuration.GetSection(BaseDeDonneesOptions.Section));
 
 // Persistance : PostgreSQL (une base dédiée à ce service, voir docker-compose.yml)
