@@ -5,9 +5,10 @@ Application de gestion d'un prestataire de **ventes et réparations d'ordinateur
 **microservices ASP.NET Core** avec un front **Blazor WebAssembly**.
 Projet du module *Environnement .NET et C# (ALTN71)*, EFREI 2026-2027.
 
-> **Version actuelle : V2, clients et réparations.**
-> Gestion des clients et des réparations, migration de toutes les bases vers PostgreSQL (Docker, port 5432),
-> Swagger sur chaque API, tests unitaires mis à jour (151 tests, 98 % de couverture).
+> **Version actuelle : V3, gestion commerciale.**
+> Enregistrement et historique filtrable des ventes, tableau de bord (chiffre d'affaires mensuel, top des produits,
+> statistiques) calculé en LINQ et async/await, exports CSV, tests unitaires mis à jour (203 tests, 97 % de couverture).
+> Versions précédentes : V1 (catalogue, utilisateurs), V2 (clients, réparations, PostgreSQL).
 
 ## Membres du groupe
 
@@ -49,6 +50,10 @@ Une fois lancé :
 | Front (administration)     | http://localhost:5000/admin                 |
 | API Catalogue              | http://localhost:5101/api/ordinateurs       |
 | API Utilisateurs           | http://localhost:5102/api/utilisateurs      |
+| API Réparations            | http://localhost:5103/api/reparations       |
+| API Ventes                 | http://localhost:5104/api/ventes            |
+| API Tableau de bord        | http://localhost:5104/api/statistiques      |
+| API Clients                | http://localhost:5106/api/clients           |
 | Swagger Catalogue          | http://localhost:5101/swagger               |
 | Swagger Utilisateurs       | http://localhost:5102/swagger               |
 | Swagger Réparations / Ventes / Authentification | http://localhost:5103/swagger · :5104/swagger · :5105/swagger |
@@ -86,7 +91,7 @@ RepairIT/
 │   ├── RepairIT.CatalogService           API catalogue d'ordinateurs        :5101  ✅ V1
 │   ├── RepairIT.UserService              API gestion des utilisateurs       :5102  ✅ V1
 │   ├── RepairIT.RepairService            API réparations                    :5103  ✅ V2
-│   ├── RepairIT.SalesService             API ventes                         :5104  (en cours, V3)
+│   ├── RepairIT.SalesService             API ventes et tableau de bord      :5104  ✅ V3
 │   ├── RepairIT.AuthentificationService  API authentification / Keycloak    :5105  (squelette, V5)
 │   ├── RepairIT.CustomerService          API gestion des clients            :5106  ✅ V2
 │   └── RepairIT.Shared                   Modèles (entités), DTO, énumérations, export CSV, options communes
@@ -446,7 +451,7 @@ du thème Blazor par défaut) : barre latérale, cartes d'indicateurs, tableaux,
 | **Accueil** `/`            | Indicateurs (références, unités, valeur du stock, utilisateurs actifs) et alertes de stock faible |
 | **Ordinateurs** `/ordinateurs` | Catalogue avec recherche instantanée, ajout, modification, suppression avec confirmation, export CSV |
 | **Administration** `/admin`| Utilisateurs : création, changement de rôle, activation/désactivation, export CSV |
-| Réparations, Ventes, Tableau de bord, Connexion | Pages d'attente indiquant la version prévue (V2 à V5) |
+| Réparations, Ventes, Tableau de bord, Connexion | Pages d'attente : les APIs correspondantes sont prêtes (V2, V3), leur intégration au front est prévue en V4 (Connexion en V5) |
 
 Points techniques :
 
@@ -478,7 +483,7 @@ dotnet test --collect:"XPlat Code Coverage"
 | `RepairIT.SalesService.Tests`   | Ventes : filtres de l'historique, calcul du montant, quantité maximale configurable, contrôleur (400, 404), repository, initialisation de la base. Statistiques : CA total et mensuel, période, top produits (tri et égalités), panier moyen, évolution mensuelle, meilleur vendeur, cas sans vente, exports |
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
-**Résultat V2 : 151 tests, 98 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
+**Résultat V3 : 203 tests, 97 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
 Le code généré automatiquement (`obj/**`) et les `Program.cs` de démarrage sont
 exclus de la mesure (`tests/coverage.runsettings`). Comme le demande le sujet, le front n'est pas testé.
 
@@ -498,6 +503,8 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 | **Configuration EF Core en Fluent API** | Les entités de `RepairIT.Shared` restent indépendantes d'EF Core |
 | **Swagger (Swashbuckle)** | Interface de test et de documentation de chaque API, sans outil externe |
 | **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `VentesOptions` (quantité maximale par vente), `BaseDeDonneesOptions` (initialisation) |
+| **LINQ + async/await pour les ventes** | Les ventes sont chargées en une requête asynchrone (`await repository.ListerAsync()`), puis filtrées et agrégées en LINQ (`Where`, `GroupBy`, `Sum`, `OrderByDescending`, `Take`) dans les services ; le repository commun reste minimal |
+| **Marque et modèle copiés dans la vente** | L'historique et le top des produits restent justes même si l'ordinateur est modifié ou supprimé du catalogue, sans appel au CatalogService |
 | **`ILogger<T>` partout** | Journalisation structurée des créations, modifications, suppressions et erreurs métier |
 | **`EnsureCreated` + DbInitializer** | Chaque service crée sa base PostgreSQL et ses tables au démarrage, puis insère les données de démo. Simple et sans étape manuelle ; les migrations EF Core deviendront utiles quand le schéma devra évoluer sur des données réelles |
 | **Enums sérialisées en texte** | JSON lisible (`"etat": "Neuf"`) grâce à `JsonStringEnumConverter` sur les enums partagées |
@@ -512,7 +519,7 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 |---------|---------|----------|--------|
 | **V1** | Catalogue, utilisateurs, EF Core SQLite, tests | 20/11/2026 | ✅ |
 | **V2** | Clients, réparations, PostgreSQL (port 5432) | 06/12/2026 | ✅ |
-| V3 | Ventes, chiffre d'affaires, top produits (LINQ, async) | 20/12/2026 | ⏳ |
+| **V3** | Ventes, chiffre d'affaires, top produits (LINQ, async) | 20/12/2026 | ✅ |
 | V4 | Gateway, intégration complète du front, tableau de bord | 10/01/2027 | ⏳ |
 | V5 | Keycloak (OAuth2/OIDC, JWT, rôles), Docker Compose | 24/01/2027 | ⏳ |
 
