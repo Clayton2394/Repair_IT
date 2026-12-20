@@ -5,9 +5,10 @@ Application de gestion d'un prestataire de **ventes et réparations d'ordinateur
 **microservices ASP.NET Core** avec un front **Blazor WebAssembly**.
 Projet du module *Environnement .NET et C# (ALTN71)*, EFREI 2026-2027.
 
-> **Version actuelle : V2, clients et réparations.**
-> Gestion des clients et des réparations, migration de toutes les bases vers PostgreSQL (Docker, port 5432),
-> Swagger sur chaque API, tests unitaires mis à jour (151 tests, 98 % de couverture).
+> **Version actuelle : V3, gestion commerciale.**
+> Enregistrement et historique filtrable des ventes, tableau de bord (chiffre d'affaires mensuel, top des produits,
+> statistiques) calculé en LINQ et async/await, exports CSV, tests unitaires mis à jour (203 tests, 97 % de couverture).
+> Versions précédentes : V1 (catalogue, utilisateurs), V2 (clients, réparations, PostgreSQL).
 
 ## Membres du groupe
 
@@ -49,6 +50,10 @@ Une fois lancé :
 | Front (administration)     | http://localhost:5000/admin                 |
 | API Catalogue              | http://localhost:5101/api/ordinateurs       |
 | API Utilisateurs           | http://localhost:5102/api/utilisateurs      |
+| API Réparations            | http://localhost:5103/api/reparations       |
+| API Ventes                 | http://localhost:5104/api/ventes            |
+| API Tableau de bord        | http://localhost:5104/api/statistiques      |
+| API Clients                | http://localhost:5106/api/clients           |
 | Swagger Catalogue          | http://localhost:5101/swagger               |
 | Swagger Utilisateurs       | http://localhost:5102/swagger               |
 | Swagger Réparations / Ventes / Authentification | http://localhost:5103/swagger · :5104/swagger · :5105/swagger |
@@ -68,7 +73,7 @@ docker compose down -v    # l'arrêter et effacer toutes les données (repartir 
 ```
 
 Un seul serveur PostgreSQL, mais **une base par microservice** : `repairit_catalogue`,
-`repairit_utilisateurs`, `repairit_clients`, `repairit_reparations`. Chaque base est **créée et remplie
+`repairit_utilisateurs`, `repairit_clients`, `repairit_reparations`, `repairit_ventes`. Chaque base est **créée et remplie
 automatiquement** au premier démarrage de son service. Les chaînes de connexion sont dans le
 `appsettings.json` de chaque service (`ConnectionStrings`).
 
@@ -86,7 +91,7 @@ RepairIT/
 │   ├── RepairIT.CatalogService           API catalogue d'ordinateurs        :5101  ✅ V1
 │   ├── RepairIT.UserService              API gestion des utilisateurs       :5102  ✅ V1
 │   ├── RepairIT.RepairService            API réparations                    :5103  ✅ V2
-│   ├── RepairIT.SalesService             API ventes                         :5104  (squelette, V3)
+│   ├── RepairIT.SalesService             API ventes et tableau de bord      :5104  ✅ V3
 │   ├── RepairIT.AuthentificationService  API authentification / Keycloak    :5105  (squelette, V5)
 │   ├── RepairIT.CustomerService          API gestion des clients            :5106  ✅ V2
 │   └── RepairIT.Shared                   Modèles (entités), DTO, énumérations, export CSV, options communes
@@ -95,6 +100,7 @@ RepairIT/
     ├── RepairIT.UserService.Tests
     ├── RepairIT.CustomerService.Tests
     ├── RepairIT.RepairService.Tests
+    ├── RepairIT.SalesService.Tests
     └── RepairIT.Shared.Tests
 ```
 
@@ -112,6 +118,7 @@ flowchart LR
         DB2[("repairit_utilisateurs")]
         DB3[("repairit_clients")]
         DB4[("repairit_reparations")]
+        DB5[("repairit_ventes")]
     end
     Shared["RepairIT.Shared"]
 
@@ -121,6 +128,7 @@ flowchart LR
     Users --> DB2
     Customers --> DB3
     Repair --> DB4
+    Sales --> DB5
     Shared -. référencé par .-> Client & Catalog & Users & Repair & Sales & Auth & Customers
 ```
 
@@ -245,6 +253,32 @@ Les règles sont centralisées dans `ReglesReparation` (RepairService) et renvoi
 | Clôturer | réparation annulée, déjà clôturée ou archivée |
 | Archiver | réparation ni clôturée ni annulée, ou déjà archivée |
 
+### Ventes (`repairit_ventes`)
+
+Entité `RepairIT.Shared/Models/Vente.cs`, utilisée à la fois par l'historique des ventes et par le tableau de bord.
+
+```mermaid
+erDiagram
+    VENTES {
+        int Id PK
+        datetime DateVente "indexée"
+        int ClientId "id du CustomerService"
+        int UtilisateurId "id du UserService (vendeur)"
+        int OrdinateurId "id du CatalogService"
+        string Marque "max 50, copiée au moment de la vente"
+        string Modele "max 100, copié au moment de la vente"
+        int Quantite
+        decimal PrixUnitaire "precision 10,2"
+        decimal Montant "Quantite x PrixUnitaire, precision 12,2"
+    }
+```
+
+- Comme pour les réparations, `ClientId`, `OrdinateurId` et `UtilisateurId` sont de **simples identifiants, sans clé étrangère**.
+- **La marque, le modèle et le prix sont recopiés dans la vente** : l'historique reste exact même si l'ordinateur
+  est modifié ou supprimé du catalogue, et le top des produits se calcule sans appeler le CatalogService.
+- Le repository commun (`IVenteRepository`) reste minimal (lister, trouver, ajouter) : les filtres de l'historique
+  et les regroupements du tableau de bord sont écrits en **LINQ** dans les services.
+
 ### Données de démonstration
 
 | Base             | Contenu initial                                                         |
@@ -252,6 +286,7 @@ Les règles sont centralisées dans `ReglesReparation` (RepairService) et renvoi
 | `repairit_catalogue`    | 6 ordinateurs (Dell, Apple, Lenovo, HP, Asus, Acer), dont 3 en stock faible |
 | `repairit_utilisateurs` | 1 administrateur + 4 gestionnaires (correspond aux comptes Keycloak prévus en V5) |
 | `repairit_clients`      | 5 clients (Paris, Lyon, Nice, Toulouse, Lille) |
+| `repairit_ventes`       | 24 ventes réparties sur les 6 derniers mois, rattachées aux clients, ordinateurs et gestionnaires de démo |
 
 L'initialisation se règle dans `appsettings.json` :
 
@@ -327,10 +362,79 @@ peuvent pas partager le même email. La modification conserve l'identifiant et l
 | `PUT`  | `/api/reparations/{id}/archiver`              | Archivage                                                | 200, 404, 409      |
 | `GET`  | `/api/reparations/export`                     | Export CSV de toutes les réparations (archivées comprises) | 200 (text/csv)   |
 
+### SalesService : `/api/ventes`
+
+| Verbe  | Route                | Description                                                        | Réponses       |
+|--------|----------------------|--------------------------------------------------------------------|----------------|
+| `GET`  | `/api/ventes`        | Historique, de la plus récente à la plus ancienne (filtres ci-dessous) | 200, 400   |
+| `GET`  | `/api/ventes/{id}`   | Détail                                                             | 200, 404       |
+| `POST` | `/api/ventes`        | Enregistrement d'une vente (date et montant calculés par le service) | 201, 400     |
+| `GET`  | `/api/ventes/export` | Export CSV de l'historique, avec les mêmes filtres que la liste    | 200 (text/csv), 400 |
+
+Filtres facultatifs, combinables : `?debut=2026-12-01&fin=2026-12-31&clientId=1&utilisateurId=2&ordinateurId=4`
+(bornes de dates incluses ; 400 si `debut` est après `fin`).
+
+Exemple de corps pour `POST /api/ventes` :
+
+```json
+{
+  "clientId": 1,
+  "utilisateurId": 2,
+  "ordinateurId": 4,
+  "marque": "HP",
+  "modele": "EliteBook 840 G8",
+  "quantite": 2,
+  "prixUnitaire": 549
+}
+```
+
+Règles métier :
+
+- la **date de vente** est fixée par le service (heure UTC du serveur, via `TimeProvider`) ;
+- le **montant** est calculé par le service : quantité × prix unitaire, arrondi au centime (il n'est jamais saisi) ;
+- la quantité est limitée par la configuration (`Ventes:QuantiteMaximaleParVente`, 10 par défaut) : au-delà, la vente
+  est refusée (400 avec le motif) ;
+- les filtres de l'historique sont appliqués en **LINQ** dans `VenteService` (`Where` successifs, un critère absent
+  ne filtre pas).
+
+En V3, la marque, le modèle et le prix sont transmis par l'appelant (le front les reprend de la fiche de l'ordinateur).
+La vérification auprès du CatalogService et la mise à jour du stock relèvent de l'intégration entre microservices (V4).
+
+### Tableau de bord : `/api/statistiques` (SalesService)
+
+| Verbe | Route                                         | Description                                                          | Réponses            |
+|-------|-----------------------------------------------|----------------------------------------------------------------------|---------------------|
+| `GET` | `/api/statistiques`                           | Indicateurs généraux (voir ci-dessous)                               | 200                 |
+| `GET` | `/api/statistiques/chiffre-affaires?debut=&fin=` | Chiffre d'affaires total et détail par mois (bornes facultatives et incluses) | 200, 400  |
+| `GET` | `/api/statistiques/chiffre-affaires/export`   | Export CSV du chiffre d'affaires mensuel (mêmes paramètres)          | 200 (text/csv), 400 |
+| `GET` | `/api/statistiques/top-produits?nombre=5`     | Classement des produits les plus vendus (`nombre` entre 1 et 50, 5 par défaut) | 200, 400  |
+| `GET` | `/api/statistiques/top-produits/export`       | Export CSV du classement                                             | 200 (text/csv), 400 |
+
+**Indicateurs généraux** (`StatistiquesVentesDto`) : nombre de ventes, unités vendues, chiffre d'affaires total,
+panier moyen, chiffre d'affaires du mois en cours et du mois précédent, évolution en %, meilleur vendeur
+(plus gros CA) et produit le plus vendu.
+
+Tout est calculé en **LINQ** dans `StatistiquesService`, après un unique chargement asynchrone des ventes
+(`await repository.ListerAsync()`) :
+
+| Calcul | Opérateurs LINQ |
+|--------|-----------------|
+| CA par mois | `GroupBy(année, mois)` → `Sum(Montant)`, `Count()` → `OrderBy` / `ThenBy` |
+| Top produits | `GroupBy(OrdinateurId)` → `Sum(Quantite)`, `Sum(Montant)` → `OrderByDescending(quantité)`, `ThenByDescending(CA)` → `Take(nombre)` ; le rang vient de `Select((p, index) => …)` |
+| Meilleur vendeur | `GroupBy(UtilisateurId)` → `Sum(Montant)` → `OrderByDescending` → `FirstOrDefault` |
+| Mois en cours / précédent | `Where` sur la date (début de mois calculé avec `TimeProvider`) → `Sum` |
+
+Règles de calcul :
+
+- top produits : classés par **quantité vendue**, puis par chiffre d'affaires en cas d'égalité ; le libellé affiché est
+  celui de la **vente la plus récente** du produit (la marque et le modèle sont copiés dans chaque vente) ;
+- panier moyen = CA total / nombre de ventes, arrondi au centime (0 s'il n'y a aucune vente) ;
+- évolution mensuelle = (mois en cours − mois précédent) / mois précédent × 100, arrondie à 0,1 % ; `null` si le mois
+  précédent est à 0 (division impossible).
+
 ### Services squelettes
 
-`SalesService` et `AuthentificationService` exposent pour l'instant `GET /api/statut`,
-ce qui permet de vérifier qu'ils démarrent correctement.
+`AuthentificationService` expose pour l'instant `GET /api/statut`, ce qui permet de vérifier qu'il démarre correctement.
 
 La validation des saisies repose sur les **DataAnnotations** des DTO partagés : la même règle
 s'applique côté API (réponse 400 automatique grâce à `[ApiController]`) et côté formulaire Blazor.
@@ -347,7 +451,7 @@ du thème Blazor par défaut) : barre latérale, cartes d'indicateurs, tableaux,
 | **Accueil** `/`            | Indicateurs (références, unités, valeur du stock, utilisateurs actifs) et alertes de stock faible |
 | **Ordinateurs** `/ordinateurs` | Catalogue avec recherche instantanée, ajout, modification, suppression avec confirmation, export CSV |
 | **Administration** `/admin`| Utilisateurs : création, changement de rôle, activation/désactivation, export CSV |
-| Réparations, Ventes, Tableau de bord, Connexion | Pages d'attente indiquant la version prévue (V2 à V5) |
+| Réparations, Ventes, Tableau de bord, Connexion | Pages d'attente : les APIs correspondantes sont prêtes (V2, V3), leur intégration au front est prévue en V4 (Connexion en V5) |
 
 Points techniques :
 
@@ -376,9 +480,10 @@ dotnet test --collect:"XPlat Code Coverage"
 | `RepairIT.UserService.Tests`    | Mêmes couches, y compris le refus d'un email en double (409)                         |
 | `RepairIT.CustomerService.Tests` | Service (nettoyage de la saisie, email unique à l'ajout et à la modification), repository, contrôleur (404, 409), initialisation de la base |
 | `RepairIT.RepairService.Tests`  | Règles métier du cycle de vie (`ReglesReparation`), service, repository, contrôleur (409 sur règle enfreinte), initialisation de la base |
+| `RepairIT.SalesService.Tests`   | Ventes : filtres de l'historique, calcul du montant, quantité maximale configurable, contrôleur (400, 404), repository, initialisation de la base. Statistiques : CA total et mensuel, période, top produits (tri et égalités), panier moyen, évolution mensuelle, meilleur vendeur, cas sans vente, exports |
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
-**Résultat V2 : 151 tests, 98 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
+**Résultat V3 : 203 tests, 97 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
 Le code généré automatiquement (`obj/**`) et les `Program.cs` de démarrage sont
 exclus de la mesure (`tests/coverage.runsettings`). Comme le demande le sujet, le front n'est pas testé.
 
@@ -397,7 +502,9 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 | **Modèles et DTO dans `RepairIT.Shared`** | Les entités et les contrats d'échange sont centralisés dans une seule bibliothèque ; les APIs n'exposent que les DTO |
 | **Configuration EF Core en Fluent API** | Les entités de `RepairIT.Shared` restent indépendantes d'EF Core |
 | **Swagger (Swashbuckle)** | Interface de test et de documentation de chaque API, sans outil externe |
-| **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `BaseDeDonneesOptions` (initialisation) |
+| **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `VentesOptions` (quantité maximale par vente), `BaseDeDonneesOptions` (initialisation) |
+| **LINQ + async/await pour les ventes** | Les ventes sont chargées en une requête asynchrone (`await repository.ListerAsync()`), puis filtrées et agrégées en LINQ (`Where`, `GroupBy`, `Sum`, `OrderByDescending`, `Take`) dans les services ; le repository commun reste minimal |
+| **Marque et modèle copiés dans la vente** | L'historique et le top des produits restent justes même si l'ordinateur est modifié ou supprimé du catalogue, sans appel au CatalogService |
 | **`ILogger<T>` partout** | Journalisation structurée des créations, modifications, suppressions et erreurs métier |
 | **`EnsureCreated` + DbInitializer** | Chaque service crée sa base PostgreSQL et ses tables au démarrage, puis insère les données de démo. Simple et sans étape manuelle ; les migrations EF Core deviendront utiles quand le schéma devra évoluer sur des données réelles |
 | **Enums sérialisées en texte** | JSON lisible (`"etat": "Neuf"`) grâce à `JsonStringEnumConverter` sur les enums partagées |
@@ -412,7 +519,7 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 |---------|---------|----------|--------|
 | **V1** | Catalogue, utilisateurs, EF Core SQLite, tests | 20/11/2026 | ✅ |
 | **V2** | Clients, réparations, PostgreSQL (port 5432) | 06/12/2026 | ✅ |
-| V3 | Ventes, chiffre d'affaires, top produits (LINQ, async) | 20/12/2026 | ⏳ |
+| **V3** | Ventes, chiffre d'affaires, top produits (LINQ, async) | 20/12/2026 | ✅ |
 | V4 | Gateway, intégration complète du front, tableau de bord | 10/01/2027 | ⏳ |
 | V5 | Keycloak (OAuth2/OIDC, JWT, rôles), Docker Compose | 24/01/2027 | ⏳ |
 

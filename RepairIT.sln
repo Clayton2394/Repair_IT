@@ -33,6 +33,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RepairIT.CustomerService.Te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RepairIT.RepairService.Tests", "tests\RepairIT.RepairService.Tests\RepairIT.RepairService.Tests.csproj", "{874FF63F-543C-4F44-8156-BE95E1251FE3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RepairIT.SalesService.Tests", "tests\RepairIT.SalesService.Tests\RepairIT.SalesService.Tests.csproj", "{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -199,6 +201,18 @@ Global
 		{874FF63F-543C-4F44-8156-BE95E1251FE3}.Release|x64.Build.0 = Release|Any CPU
 		{874FF63F-543C-4F44-8156-BE95E1251FE3}.Release|x86.ActiveCfg = Release|Any CPU
 		{874FF63F-543C-4F44-8156-BE95E1251FE3}.Release|x86.Build.0 = Release|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Debug|x64.Build.0 = Debug|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Debug|x86.Build.0 = Debug|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Release|x64.ActiveCfg = Release|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Release|x64.Build.0 = Release|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Release|x86.ActiveCfg = Release|Any CPU
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -217,5 +231,6 @@ Global
 		{3A45D1C1-77AC-489A-8326-75F98E0B4184} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{A5C1A70B-BC54-4C4F-A25F-8BDB74DB2BB0} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{874FF63F-543C-4F44-8156-BE95E1251FE3} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{3373B729-34FD-49AB-ACC4-A3DB4F2855FD} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
