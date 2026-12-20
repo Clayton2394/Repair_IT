@@ -357,10 +357,47 @@ peuvent pas partager le même email. La modification conserve l'identifiant et l
 | `PUT`  | `/api/reparations/{id}/archiver`              | Archivage                                                | 200, 404, 409      |
 | `GET`  | `/api/reparations/export`                     | Export CSV de toutes les réparations (archivées comprises) | 200 (text/csv)   |
 
+### SalesService : `/api/ventes`
+
+| Verbe  | Route                | Description                                                        | Réponses       |
+|--------|----------------------|--------------------------------------------------------------------|----------------|
+| `GET`  | `/api/ventes`        | Historique, de la plus récente à la plus ancienne (filtres ci-dessous) | 200, 400   |
+| `GET`  | `/api/ventes/{id}`   | Détail                                                             | 200, 404       |
+| `POST` | `/api/ventes`        | Enregistrement d'une vente (date et montant calculés par le service) | 201, 400     |
+| `GET`  | `/api/ventes/export` | Export CSV de l'historique, avec les mêmes filtres que la liste    | 200 (text/csv), 400 |
+
+Filtres facultatifs, combinables : `?debut=2026-12-01&fin=2026-12-31&clientId=1&utilisateurId=2&ordinateurId=4`
+(bornes de dates incluses ; 400 si `debut` est après `fin`).
+
+Exemple de corps pour `POST /api/ventes` :
+
+```json
+{
+  "clientId": 1,
+  "utilisateurId": 2,
+  "ordinateurId": 4,
+  "marque": "HP",
+  "modele": "EliteBook 840 G8",
+  "quantite": 2,
+  "prixUnitaire": 549
+}
+```
+
+Règles métier :
+
+- la **date de vente** est fixée par le service (heure UTC du serveur, via `TimeProvider`) ;
+- le **montant** est calculé par le service : quantité × prix unitaire, arrondi au centime (il n'est jamais saisi) ;
+- la quantité est limitée par la configuration (`Ventes:QuantiteMaximaleParVente`, 10 par défaut) : au-delà, la vente
+  est refusée (400 avec le motif) ;
+- les filtres de l'historique sont appliqués en **LINQ** dans `VenteService` (`Where` successifs, un critère absent
+  ne filtre pas).
+
+En V3, la marque, le modèle et le prix sont transmis par l'appelant (le front les reprend de la fiche de l'ordinateur).
+La vérification auprès du CatalogService et la mise à jour du stock relèvent de l'intégration entre microservices (V4).
+
 ### Services squelettes
 
-`SalesService` et `AuthentificationService` exposent pour l'instant `GET /api/statut`,
-ce qui permet de vérifier qu'ils démarrent correctement.
+`AuthentificationService` expose pour l'instant `GET /api/statut`, ce qui permet de vérifier qu'il démarre correctement.
 
 La validation des saisies repose sur les **DataAnnotations** des DTO partagés : la même règle
 s'applique côté API (réponse 400 automatique grâce à `[ApiController]`) et côté formulaire Blazor.
@@ -406,6 +443,7 @@ dotnet test --collect:"XPlat Code Coverage"
 | `RepairIT.UserService.Tests`    | Mêmes couches, y compris le refus d'un email en double (409)                         |
 | `RepairIT.CustomerService.Tests` | Service (nettoyage de la saisie, email unique à l'ajout et à la modification), repository, contrôleur (404, 409), initialisation de la base |
 | `RepairIT.RepairService.Tests`  | Règles métier du cycle de vie (`ReglesReparation`), service, repository, contrôleur (409 sur règle enfreinte), initialisation de la base |
+| `RepairIT.SalesService.Tests`   | Ventes : filtres de l'historique, calcul du montant, quantité maximale configurable, contrôleur (400, 404), repository, initialisation de la base |
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
 **Résultat V2 : 151 tests, 98 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
@@ -427,7 +465,7 @@ L'heure courante est injectée via `TimeProvider`, ce qui rend les dates déterm
 | **Modèles et DTO dans `RepairIT.Shared`** | Les entités et les contrats d'échange sont centralisés dans une seule bibliothèque ; les APIs n'exposent que les DTO |
 | **Configuration EF Core en Fluent API** | Les entités de `RepairIT.Shared` restent indépendantes d'EF Core |
 | **Swagger (Swashbuckle)** | Interface de test et de documentation de chaque API, sans outil externe |
-| **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `BaseDeDonneesOptions` (initialisation) |
+| **Options typées** (`IOptions<T>`) | `CatalogueOptions` (seuil de stock faible), `VentesOptions` (quantité maximale par vente), `BaseDeDonneesOptions` (initialisation) |
 | **`ILogger<T>` partout** | Journalisation structurée des créations, modifications, suppressions et erreurs métier |
 | **`EnsureCreated` + DbInitializer** | Chaque service crée sa base PostgreSQL et ses tables au démarrage, puis insère les données de démo. Simple et sans étape manuelle ; les migrations EF Core deviendront utiles quand le schéma devra évoluer sur des données réelles |
 | **Enums sérialisées en texte** | JSON lisible (`"etat": "Neuf"`) grâce à `JsonStringEnumConverter` sur les enums partagées |
