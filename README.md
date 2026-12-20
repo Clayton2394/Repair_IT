@@ -395,6 +395,38 @@ Règles métier :
 En V3, la marque, le modèle et le prix sont transmis par l'appelant (le front les reprend de la fiche de l'ordinateur).
 La vérification auprès du CatalogService et la mise à jour du stock relèvent de l'intégration entre microservices (V4).
 
+### Tableau de bord : `/api/statistiques` (SalesService)
+
+| Verbe | Route                                         | Description                                                          | Réponses            |
+|-------|-----------------------------------------------|----------------------------------------------------------------------|---------------------|
+| `GET` | `/api/statistiques`                           | Indicateurs généraux (voir ci-dessous)                               | 200                 |
+| `GET` | `/api/statistiques/chiffre-affaires?debut=&fin=` | Chiffre d'affaires total et détail par mois (bornes facultatives et incluses) | 200, 400  |
+| `GET` | `/api/statistiques/chiffre-affaires/export`   | Export CSV du chiffre d'affaires mensuel (mêmes paramètres)          | 200 (text/csv), 400 |
+| `GET` | `/api/statistiques/top-produits?nombre=5`     | Classement des produits les plus vendus (`nombre` entre 1 et 50, 5 par défaut) | 200, 400  |
+| `GET` | `/api/statistiques/top-produits/export`       | Export CSV du classement                                             | 200 (text/csv), 400 |
+
+**Indicateurs généraux** (`StatistiquesVentesDto`) : nombre de ventes, unités vendues, chiffre d'affaires total,
+panier moyen, chiffre d'affaires du mois en cours et du mois précédent, évolution en %, meilleur vendeur
+(plus gros CA) et produit le plus vendu.
+
+Tout est calculé en **LINQ** dans `StatistiquesService`, après un unique chargement asynchrone des ventes
+(`await repository.ListerAsync()`) :
+
+| Calcul | Opérateurs LINQ |
+|--------|-----------------|
+| CA par mois | `GroupBy(année, mois)` → `Sum(Montant)`, `Count()` → `OrderBy` / `ThenBy` |
+| Top produits | `GroupBy(OrdinateurId)` → `Sum(Quantite)`, `Sum(Montant)` → `OrderByDescending(quantité)`, `ThenByDescending(CA)` → `Take(nombre)` ; le rang vient de `Select((p, index) => …)` |
+| Meilleur vendeur | `GroupBy(UtilisateurId)` → `Sum(Montant)` → `OrderByDescending` → `FirstOrDefault` |
+| Mois en cours / précédent | `Where` sur la date (début de mois calculé avec `TimeProvider`) → `Sum` |
+
+Règles de calcul :
+
+- top produits : classés par **quantité vendue**, puis par chiffre d'affaires en cas d'égalité ; le libellé affiché est
+  celui de la **vente la plus récente** du produit (la marque et le modèle sont copiés dans chaque vente) ;
+- panier moyen = CA total / nombre de ventes, arrondi au centime (0 s'il n'y a aucune vente) ;
+- évolution mensuelle = (mois en cours − mois précédent) / mois précédent × 100, arrondie à 0,1 % ; `null` si le mois
+  précédent est à 0 (division impossible).
+
 ### Services squelettes
 
 `AuthentificationService` expose pour l'instant `GET /api/statut`, ce qui permet de vérifier qu'il démarre correctement.
@@ -443,7 +475,7 @@ dotnet test --collect:"XPlat Code Coverage"
 | `RepairIT.UserService.Tests`    | Mêmes couches, y compris le refus d'un email en double (409)                         |
 | `RepairIT.CustomerService.Tests` | Service (nettoyage de la saisie, email unique à l'ajout et à la modification), repository, contrôleur (404, 409), initialisation de la base |
 | `RepairIT.RepairService.Tests`  | Règles métier du cycle de vie (`ReglesReparation`), service, repository, contrôleur (409 sur règle enfreinte), initialisation de la base |
-| `RepairIT.SalesService.Tests`   | Ventes : filtres de l'historique, calcul du montant, quantité maximale configurable, contrôleur (400, 404), repository, initialisation de la base |
+| `RepairIT.SalesService.Tests`   | Ventes : filtres de l'historique, calcul du montant, quantité maximale configurable, contrôleur (400, 404), repository, initialisation de la base. Statistiques : CA total et mensuel, période, top produits (tri et égalités), panier moyen, évolution mensuelle, meilleur vendeur, cas sans vente, exports |
 | `RepairIT.Shared.Tests`         | Export CSV (échappement, formats, BOM UTF-8)                                       |
 
 **Résultat V2 : 151 tests, 98 % de couverture des lignes** du code métier (objectif du sujet : 50 %).
